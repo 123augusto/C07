@@ -11,9 +11,11 @@ from banco import (
     ConexaoMySQL,
     ErroConexao,
     ErroOperacao,
+    PreviaDesatualizada,
     atualizar,
     buscar,
     buscar_id_pessoa_por_email,
+    buscar_por_chave,
     consultar,
     excluir,
     inserir,
@@ -28,6 +30,10 @@ FORMATOS = {
 }
 FORMATO_EMAIL = re.compile(r"[^@\s.]+(?:\.[^@\s.]+)*@[^@\s.]+(?:\.[^@\s.]+)+")
 SEM_RESULTADOS = "Nenhum registro encontrado."
+
+
+class AtualizacaoCancelada(Exception):
+    """A pessoa cancelou a atualização antes de confirmar."""
 
 
 def escolher(titulo, opcoes, sair="Voltar"):
@@ -45,7 +51,7 @@ def escolher(titulo, opcoes, sair="Voltar"):
         print("Escolha um número do menu.")
 
 
-def ler_valor(campo, cadastro=False, *, edicao=False):
+def ler_valor(campo, cadastro=False, *, edicao=False, cancelavel=False):
     instrucao = f"texto, até {campo.limite} caracteres" if campo.tipo == "texto" else FORMATOS[campo.tipo]
     validar_escrita = cadastro or edicao
     detalhes = [instrucao]
@@ -55,9 +61,13 @@ def ler_valor(campo, cadastro=False, *, edicao=False):
         detalhes.append(":nulo para NULL")
         if cadastro:
             detalhes.append(f"Enter para {campo.padrao if campo.padrao is not None else 'NULL'}")
+    if cancelavel:
+        detalhes.append(":cancelar para voltar")
 
     while True:
         entrada = input(f"{campo.nome} ({', '.join(detalhes)}): ").strip()
+        if cancelavel and entrada.casefold() == ":cancelar":
+            raise AtualizacaoCancelada
         if campo.opcional and entrada.casefold() == ":nulo":
             return None
         if not entrada:
@@ -96,6 +106,16 @@ def escolher_campo(titulo, campos, sair="Voltar"):
     return None if opcao is None else campos[opcao]
 
 
+def ler_filtro(tabela, *, cancelavel=False):
+    sair = "Cancelar atualização" if cancelavel else "Voltar"
+    campo = escolher_campo("Filtrar por igualdade", tabela.campos, sair)
+    if campo is not None:
+        return campo, ler_valor(campo, cancelavel=cancelavel)
+    if cancelavel:
+        raise AtualizacaoCancelada
+    return None
+
+
 def exibir_resultado(colunas, registros, mensagem_vazia=SEM_RESULTADOS):
     if not registros:
         print(mensagem_vazia)
@@ -111,6 +131,11 @@ def exibir_resultado(colunas, registros, mensagem_vazia=SEM_RESULTADOS):
 
 def ler_dados(campos):
     return {campo.nome: ler_valor(campo, cadastro=True) for campo in campos}
+
+
+def exibir_cadastro(conexao, tabela, chave):
+    print(f"\nRegistro cadastrado em {tabela.titulo}")
+    exibir_resultado(*buscar_por_chave(conexao, tabela, chave))
 
 
 def cadastrar_papel(conexao, tabela):
@@ -133,6 +158,7 @@ def cadastrar_papel(conexao, tabela):
             return
         inserir(conexao, tabela, {campo_id.nome: id_pessoa, **ler_dados(campos_papel)})
     print(f"Cadastro realizado. ID: {id_pessoa}.")
+    exibir_cadastro(conexao, tabela, (id_pessoa,))
 
 
 def cadastrar(conexao, tabela):
@@ -140,34 +166,46 @@ def cadastrar(conexao, tabela):
         cadastrar_papel(conexao, tabela)
         return
     campos = (campo for campo in tabela.campos if not tabela.id_automatico or campo.nome not in tabela.chave)
-    novo_id = inserir(conexao, tabela, ler_dados(campos))
+    valores = ler_dados(campos)
+    novo_id = inserir(conexao, tabela, valores)
     if novo_id is None:
         print("Cadastro realizado.")
+        chave = tuple(valores[nome] for nome in tabela.chave)
     else:
         print(f"Cadastro realizado. ID: {novo_id}.")
+        chave = (novo_id,)
+    exibir_cadastro(conexao, tabela, chave)
 
 
 def editar(conexao, tabela):
     editaveis = [campo for campo in tabela.campos if campo.nome not in tabela.chave]
-    campo = escolher_campo("Qual atributo deseja atualizar?", editaveis)
+    campo = escolher_campo("Qual atributo deseja atualizar?", editaveis, sair="Cancelar atualização")
     if campo is None:
-        return
-    valor = ler_valor(campo, edicao=True)
-    modo = escolher("Quais registros deseja atualizar?", ["Aplicar filtro", "Todos os registros"])
+        raise AtualizacaoCancelada
+    valor = ler_valor(campo, edicao=True, cancelavel=True)
+    modo = escolher(
+        "Quais registros deseja atualizar?",
+        ["Aplicar filtro", "Todos os registros"],
+        sair="Cancelar atualização",
+    )
     if modo is None:
+        raise AtualizacaoCancelada
+
+    filtro = ler_filtro(tabela, cancelavel=True) if modo == 0 else None
+
+    colunas, registros = buscar(conexao, tabela, filtro)
+    print(f"\nRegistros selecionados em {tabela.titulo}")
+    exibir_resultado(colunas, registros, mensagem_vazia="Nenhum registro corresponde à seleção.")
+    if not registros:
         return
 
-    filtro = None
-    if modo == 0:
-        campo_filtro = escolher_campo("Qual atributo deseja usar como filtro?", tabela.campos)
-        if campo_filtro is None:
-            return
-        filtro = campo_filtro, ler_valor(campo_filtro)
-    elif input(f"A alteração afeta toda a tabela {tabela.nome}. Digite TODOS para confirmar: ").strip() != "TODOS":
-        print("Atualização cancelada.")
-        return
+    print(f"Novo valor para {campo.nome} = {'NULL' if valor is None else valor}")
+    confirmacao = "SIM" if filtro is not None else "TODOS"
+    if input(f"Digite {confirmacao} para confirmar a atualização ou 0 para cancelar: ").strip() != confirmacao:
+        raise AtualizacaoCancelada
 
-    print(f"{atualizar(conexao, tabela, campo, valor, filtro)} registro(s) alterado(s).")
+    quantidade = atualizar(conexao, tabela, campo, valor, filtro, previa=registros)
+    print(f"{quantidade} registro(s) alterado(s).")
 
 
 def remover(conexao, tabela):
@@ -175,19 +213,25 @@ def remover(conexao, tabela):
     campos_chave = [campo for campo in tabela.campos if campo.nome in tabela.chave]
     chave = tuple(ler_valor(campo) for campo in campos_chave)
     identificacao = ", ".join(f"{campo.nome}={valor}" for campo, valor in zip(campos_chave, chave))
+    colunas, registros = buscar_por_chave(conexao, tabela, chave)
+    print(f"\nRegistro selecionado em {tabela.titulo}")
+    exibir_resultado(colunas, registros, mensagem_vazia="Registro não encontrado.")
+    if not registros:
+        return
+
     if tabela.nome in {"pessoa", "participante", "palestrante", "atividade", "espaco"}:
         print("As regras do banco podem excluir ou desvincular registros relacionados.")
     if input(f"Excluir de {tabela.nome} ({identificacao})? Digite SIM para confirmar: ").strip() != "SIM":
         print("Exclusão cancelada.")
         return
-    if excluir(conexao, tabela, chave):
+    if excluir(conexao, tabela, chave, previa=registros):
         print("Registro excluído.")
     else:
         print("Registro não encontrado.")
 
 
 def menu_tabela(conexao, tabela, erro_mysql):
-    opcoes = ["Cadastrar", "Listar todos", "Buscar por filtro", "Atualizar", "Excluir pela chave primária"]
+    opcoes = ["Cadastrar", "Listar todos", "Ver tabela com filtro", "Atualizar", "Excluir pela chave primária"]
     while True:
         opcao = escolher(tabela.titulo, opcoes)
         if opcao is None:
@@ -199,14 +243,16 @@ def menu_tabela(conexao, tabela, erro_mysql):
                 mensagem = "Ainda não há ninguém cadastrado." if tabela.nome == "pessoa" else SEM_RESULTADOS
                 exibir_resultado(*buscar(conexao, tabela), mensagem_vazia=mensagem)
             elif opcao == 2:
-                campo = escolher_campo("Filtrar por igualdade", tabela.campos)
-                if campo is not None:
-                    exibir_resultado(*buscar(conexao, tabela, (campo, ler_valor(campo))))
+                filtro = ler_filtro(tabela)
+                if filtro is not None:
+                    exibir_resultado(*buscar(conexao, tabela, filtro))
             elif opcao == 3:
                 editar(conexao, tabela)
             elif opcao == 4:
                 remover(conexao, tabela)
-        except ErroConexao as erro:
+        except AtualizacaoCancelada:
+            print("Atualização cancelada.")
+        except (ErroConexao, PreviaDesatualizada) as erro:
             print(erro)
         except erro_mysql as erro:
             print(f"Operação não concluída pelo MySQL. {erro}")

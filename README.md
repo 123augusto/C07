@@ -43,6 +43,13 @@ No menu principal, escolha **2 → 1** para cadastrar um palestrante ou **3 → 
 
 Quem já tem o banco do festival configurado pode executar o `main.py` atualizado com os dados existentes.
 
+### Como filtrar, conferir e cancelar
+
+- **3. Ver tabela com filtro.** Entre no submenu de uma tabela, escolha um atributo e informe o valor. Para texto, use o valor completo, com as mesmas maiúsculas e os mesmos acentos do cadastro. Em campos opcionais, digite `:nulo` para localizar registros sem valor.
+- **4. Atualizar.** Escolha o atributo a editar e digite o novo valor. Selecione **Aplicar filtro** e informe o valor atual que identifica os registros, ou escolha **Todos os registros**. O programa mostra a tabela com os registros selecionados e o novo valor. Confira a prévia e digite `SIM` para confirmar uma atualização com filtro ou `TODOS` para atualizar a tabela inteira.
+- **Cancelar uma atualização.** Digite `0` nas telas de escolha ou na confirmação final. Ao digitar o novo valor ou o valor do filtro, use `:cancelar`. O programa volta ao submenu sem gravar a alteração.
+- **Conferir cadastro ou exclusão.** Após o cadastro, o programa mostra a linha gravada. Na exclusão, informe a chave primária para ver a linha selecionada antes de confirmar com `SIM`.
+
 ### Roteiro de demonstração
 
 - **7 → 2** lista as cinco credenciais da carga inicial.

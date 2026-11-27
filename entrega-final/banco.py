@@ -15,6 +15,10 @@ class ErroOperacao(Exception):
     """O MySQL não conseguiu concluir a operação."""
 
 
+class PreviaDesatualizada(Exception):
+    """Os registros mudaram antes da confirmação da operação."""
+
+
 class ConexaoMySQL:
     """Autentica antes de abrir o menu e reutiliza a conexão durante a sessão."""
 
@@ -205,19 +209,37 @@ def condicao(filtro):
     return where, (valor,)
 
 
+def _consultar(cursor, sql, parametros):
+    cursor.execute(sql, parametros)
+    colunas = [coluna[0] for coluna in cursor.description]
+    return colunas, cursor.fetchall()
+
+
 def consultar(conexao, sql, parametros=()):
     with conexao.cursor() as cursor:
-        cursor.execute(sql, parametros)
-        colunas = [coluna[0] for coluna in cursor.description]
-        return colunas, cursor.fetchall()
+        return _consultar(cursor, sql, parametros)
+
+
+def _consulta_tabela(tabela, where):
+    # Nomes de tabelas e colunas vêm das opções definidas em TABELAS.
+    colunas = ", ".join(campo.nome for campo in tabela.campos)
+    ordem = ", ".join(tabela.chave)
+    return f"SELECT {colunas} FROM {tabela.nome}{where} ORDER BY {ordem}"
+
+
+def _where_chave(tabela, chave):
+    if not chave or len(chave) != len(tabela.chave) or None in chave:
+        raise ValueError("Informe todos os valores da chave primária.")
+    return " WHERE " + " AND ".join(f"{coluna} = %s" for coluna in tabela.chave)
 
 
 def buscar(conexao, tabela, filtro=None):
-    # Nomes de tabelas e colunas vêm das opções definidas em TABELAS.
     where, parametros = condicao(filtro)
-    colunas = ", ".join(campo.nome for campo in tabela.campos)
-    ordem = ", ".join(tabela.chave)
-    return consultar(conexao, f"SELECT {colunas} FROM {tabela.nome}{where} ORDER BY {ordem}", parametros)
+    return consultar(conexao, _consulta_tabela(tabela, where), parametros)
+
+
+def buscar_por_chave(conexao, tabela, chave):
+    return consultar(conexao, _consulta_tabela(tabela, _where_chave(tabela, chave)), chave)
 
 
 def buscar_id_pessoa_por_email(conexao, email):
@@ -245,18 +267,28 @@ def inserir_pessoa_com_papel(conexao, tabela, dados_pessoa, dados_papel):
     return id_pessoa
 
 
-def atualizar(conexao, tabela, campo, valor, filtro):
+def _conferir_previa(cursor, tabela, where, parametros, previa):
+    # Confere e bloqueia os resultados na mesma transação que fará a alteração.
+    sql = _consulta_tabela(tabela, where) + " FOR UPDATE"
+    _, registros = _consultar(cursor, sql, parametros)
+    if registros != previa:
+        raise PreviaDesatualizada("Os registros mudaram desde a prévia. Abra a operação novamente para revisar os dados.")
+
+
+def atualizar(conexao, tabela, campo, valor, filtro, *, previa=None):
     where, parametros = condicao(filtro)
     sql = f"UPDATE {tabela.nome} SET {campo.nome} = %s{where}"
-    with conexao.cursor() as cursor:
+    with conexao.cursor(transacao=previa is not None) as cursor:
+        if previa is not None:
+            _conferir_previa(cursor, tabela, where, parametros, previa)
         cursor.execute(sql, (valor, *parametros))
         return cursor.rowcount
 
 
-def excluir(conexao, tabela, chave):
-    if len(chave) != len(tabela.chave) or not chave or None in chave:
-        raise ValueError("Informe todos os valores da chave primária para excluir.")
-    where = " AND ".join(f"{coluna} = %s" for coluna in tabela.chave)
-    with conexao.cursor() as cursor:
-        cursor.execute(f"DELETE FROM {tabela.nome} WHERE {where}", chave)
+def excluir(conexao, tabela, chave, *, previa=None):
+    where = _where_chave(tabela, chave)
+    with conexao.cursor(transacao=previa is not None) as cursor:
+        if previa is not None:
+            _conferir_previa(cursor, tabela, where, chave, previa)
+        cursor.execute(f"DELETE FROM {tabela.nome}{where}", chave)
         return cursor.rowcount
