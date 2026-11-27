@@ -29,6 +29,21 @@ FORMATOS = {
     "sim ou não": "1 para sim, 0 para não",
 }
 FORMATO_EMAIL = re.compile(r"[^@\s.]+(?:\.[^@\s.]+)*@[^@\s.]+(?:\.[^@\s.]+)+")
+DDDS_BRASIL = frozenset({
+    "11", "12", "13", "14", "15", "16", "17", "18", "19",
+    "21", "22", "24", "27", "28",
+    "31", "32", "33", "34", "35", "37", "38",
+    "41", "42", "43", "44", "45", "46", "47", "48", "49",
+    "51", "53", "54", "55",
+    "61", "62", "63", "64", "65", "66", "67", "68", "69",
+    "71", "73", "74", "75", "77", "79",
+    "81", "82", "83", "84", "85", "86", "87", "88", "89",
+    "91", "92", "93", "94", "95", "96", "97", "98", "99",
+})
+FORMATO_TELEFONE = re.compile(
+    r"(?:\+55[ -]?)?(?P<nacional>(?:\([0-9]{2}\)|[0-9]{2})[ -]?"
+    r"(?:[2-6][0-9]{3}|9[0-9]{4})[ -]?[0-9]{4})"
+)
 SEM_RESULTADOS = "Nenhum registro encontrado."
 
 
@@ -52,8 +67,14 @@ def escolher(titulo, opcoes, sair="Voltar"):
 
 
 def ler_valor(campo, cadastro=False, *, edicao=False, cancelavel=False):
-    instrucao = f"texto, até {campo.limite} caracteres" if campo.tipo == "texto" else FORMATOS[campo.tipo]
     validar_escrita = cadastro or edicao
+    validar_telefone = validar_escrita and campo.nome == "telefone"
+    if validar_telefone:
+        instrucao = "DDD + 8 dígitos para fixo ou 9 para celular"
+    elif campo.tipo == "texto":
+        instrucao = f"texto, até {campo.limite} caracteres"
+    else:
+        instrucao = FORMATOS[campo.tipo]
     detalhes = [instrucao]
     if campo.referencia:
         detalhes.append(f"ID em {campo.referencia}")
@@ -75,6 +96,16 @@ def ler_valor(campo, cadastro=False, *, edicao=False, cancelavel=False):
                 return campo.padrao
             print("Informe um valor.")
             continue
+        if validar_telefone:
+            formato = FORMATO_TELEFONE.fullmatch(entrada)
+            if formato is None:
+                print("Telefone inválido. Use (35) 3234-5678 ou (35) 91234-5678.")
+                continue
+            telefone = formato["nacional"]
+            if telefone.lstrip("(")[:2] not in DDDS_BRASIL:
+                print("DDD inválido. Informe um DDD brasileiro em uso.")
+                continue
+            return telefone
         try:
             if campo.tipo == "inteiro":
                 numero = int(entrada)

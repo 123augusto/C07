@@ -43,6 +43,19 @@ No menu principal, escolha **2 → 1** para cadastrar um palestrante ou **3 → 
 
 Quem já tem o banco do festival configurado pode executar o `main.py` atualizado com os dados existentes.
 
+### Telefones brasileiros aceitos
+
+O cadastro e a atualização de telefone exigem um DDD de dois dígitos em uso no Brasil.
+
+| Tipo | Formato com DDD | Exemplo só com dígitos |
+| --- | --- | --- |
+| Fixo | `(35) 3234-5678` (8 dígitos após o DDD, começando por 2, 3, 4, 5 ou 6) | `3532345678` |
+| Celular | `(35) 91234-5678` (9 dígitos após o DDD, começando por 9) | `35912345678` |
+
+Você pode usar parênteses no DDD, espaços e hífens como separadores. Também pode informar o prefixo internacional `+55`, como em `+55 (35) 91234-5678`. O programa guarda o número no formato nacional que foi digitado, neste caso `(35) 91234-5678`.
+
+O telefone é opcional. No cadastro, pressione Enter para deixar o campo vazio. Na atualização, digite `:nulo` para remover o valor do campo.
+
 ### Como filtrar, conferir e cancelar
 
 - **3. Ver tabela com filtro.** Entre no submenu de uma tabela, escolha um atributo e informe o valor. Para texto, use o valor completo, com as mesmas maiúsculas e os mesmos acentos do cadastro. Em campos opcionais, digite `:nulo` para localizar registros sem valor.
