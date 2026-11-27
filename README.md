@@ -1,11 +1,53 @@
-Integrantes do Grupo: Augusto Leite Del' Carlo Carneiro, 866, turma L1; Vitor Augusto do Couto, 536, turma L2.
+# C07 — Festival de Inovação do Inatel
 
-Sobre o Projeto: Neste projeto, criamos um banco de dados para organizar o Festival de Inovação do Inatel, um evento de dois dias com palestras, oficinas e mesas-redondas para alunos e a comunidade externa.
+Projeto de banco de dados para um festival de dois dias com palestras, oficinas e mesas-redondas. A entrega final inclui uma aplicação Python de terminal para cadastrar, listar, filtrar, atualizar e excluir registros nas sete tabelas do MySQL.
 
-Usamos o MySQL 8 para cadastrar participantes, palestrantes, espaços, atividades, inscrições e credenciais. Implementamos a herança entre Pessoa, Participante e Palestrante e registramos os pré-requisitos entre as atividades.
+## Integrantes
 
-Na segunda entrega, adicionamos uma Procedure para registrar o check-in, uma View para consultar o resumo das atividades, um Trigger para preencher a data da inscrição quando ela não é informada e uma Function para calcular o percentual de presença.
+- Augusto Leite Del' Carlo Carneiro, 866, turma L1
+- Vitor Augusto do Couto, 536, turma L2
 
-Também criamos dois usuários com uma ROLE em comum para definir suas permissões de acesso. Fizemos consultas com JOIN usando os relacionamentos 1:1, 1 e N para buscar informações sobre participantes, credenciais, espaços e atividades.
+## Entrega final
 
-Para demonstrar o funcionamento do banco, inserimos pelo menos cinco registros fictícios em cada tabela e usamos comandos de inserção, atualização e exclusão.
+A pasta [`entrega-final/`](entrega-final/) reúne os arquivos da versão corrigida.
+
+| Arquivo | Função |
+| --- | --- |
+| [`festival_final.sql`](entrega-final/festival_final.sql) | Cria o banco `festival_inovacao_final`, as sete tabelas, os dados de demonstração e os objetos SQL. |
+| [`usuario_aplicacao.sql`](entrega-final/usuario_aplicacao.sql) | Cria o usuário local `festival_app` e concede permissões de leitura e escrita no banco do festival. |
+| [`main.py`](entrega-final/main.py) | Abre o menu de terminal, valida as entradas e mostra os resultados. |
+| [`banco.py`](entrega-final/banco.py) | Abre a conexão com o MySQL e executa as operações nas tabelas e as consultas com JOIN. |
+| [`requirements.txt`](entrega-final/requirements.txt) | Lista a dependência PyMySQL com suporte à autenticação do MySQL. |
+
+### Como executar
+
+Use MySQL 8.0 e Python 3.10 ou superior. A configuração foi testada com MySQL 8.0.46.
+
+1. Em uma instalação nova, abra o MySQL Workbench com uma conta administradora. Execute `festival_final.sql` e, em seguida, `usuario_aplicacao.sql`. Os scripts de criação são executados uma vez. Guarde o valor da coluna `generated password` retornado pelo comando que cria `festival_app`.
+2. No terminal, a partir da raiz do repositório, execute os comandos abaixo. No PyCharm, use o mesmo interpretador para instalar as dependências e executar `main.py`.
+
+   ```bash
+   cd entrega-final
+   python -m pip install -r requirements.txt
+   python main.py
+   ```
+
+3. Digite a senha do usuário `festival_app` quando for solicitada. O menu aparece após a autenticação. Por padrão, a aplicação usa MySQL em `127.0.0.1:3306` e o banco `festival_inovacao_final`. As variáveis de ambiente `C07_DB_HOST`, `C07_DB_PORT`, `C07_DB_NAME` e `C07_DB_USER` permitem ajustar a conexão. Defina `C07_DB_PASSWORD` no ambiente de execução para usar a senha sem digitá-la a cada sessão.
+
+### Roteiro de demonstração
+
+- **7 → 2** lista as cinco credenciais da carga inicial.
+- **1 → 1** cadastra uma pessoa. O telefone é opcional.
+- **8 → 1** relaciona participantes e credenciais, incluindo participantes sem credencial.
+- **8 → 2** conta as atividades por espaço, incluindo espaços com zero atividades.
+- **8 → 3** mostra as inscrições com o nome do participante, o título da atividade e o status de check-in.
+
+No modelo, `participante` e `palestrante` reaproveitam o ID de `pessoa`. A tabela `inscricoes_atividade` liga participantes e atividades, e `credencial` admite até um registro por participante. Uma atividade pode apontar para outra como pré-requisito.
+
+O script SQL inclui um gatilho para preencher a data da inscrição, uma procedure de check-in, uma função de percentual de presença e uma view com o resumo das atividades.
+
+## Entregas anteriores
+
+- [Modelo do MySQL Workbench](esse_vai_agora_final.mwb)
+- [SQL da segunda entrega](segundaEntrega.sql)
+- [Script de usuários e permissões das entregas anteriores](usuarios_roles.sql)
