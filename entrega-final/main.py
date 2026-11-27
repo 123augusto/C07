@@ -6,15 +6,18 @@ import sys
 
 from banco import (
     JOINS,
+    PESSOA,
     TABELAS,
     ConexaoMySQL,
     ErroConexao,
     ErroOperacao,
     atualizar,
     buscar,
+    buscar_id_pessoa_por_email,
     consultar,
     excluir,
     inserir,
+    inserir_pessoa_com_papel,
 )
 
 
@@ -106,13 +109,38 @@ def exibir_resultado(colunas, registros, mensagem_vazia=SEM_RESULTADOS):
     print(f"{len(registros)} registro(s).")
 
 
+def ler_dados(campos):
+    return {campo.nome: ler_valor(campo, cadastro=True) for campo in campos}
+
+
+def cadastrar_papel(conexao, tabela):
+    modo = escolher(tabela.titulo, ["Cadastrar nova pessoa", "Vincular pessoa pelo e-mail"])
+    if modo is None:
+        return
+    campo_id, *campos_papel = tabela.campos
+    if modo == 0:
+        dados_pessoa = ler_dados(campo for campo in PESSOA.campos if campo.nome not in PESSOA.chave)
+        id_pessoa = inserir_pessoa_com_papel(conexao, tabela, dados_pessoa, ler_dados(campos_papel))
+    else:
+        campo_email = next(campo for campo in PESSOA.campos if campo.nome == "email")
+        id_pessoa = buscar_id_pessoa_por_email(conexao, ler_valor(campo_email, cadastro=True))
+        if id_pessoa is None:
+            print("Nenhuma pessoa encontrada com esse e-mail. Use a opção Cadastrar nova pessoa se precisar.")
+            return
+        _, registros = buscar(conexao, tabela, (campo_id, id_pessoa))
+        if registros:
+            print(f"Esta pessoa já está cadastrada em {tabela.titulo}.")
+            return
+        inserir(conexao, tabela, {campo_id.nome: id_pessoa, **ler_dados(campos_papel)})
+    print(f"Cadastro realizado. ID: {id_pessoa}.")
+
+
 def cadastrar(conexao, tabela):
-    valores = {}
-    for campo in tabela.campos:
-        if tabela.id_automatico and campo.nome in tabela.chave:
-            continue
-        valores[campo.nome] = ler_valor(campo, cadastro=True)
-    novo_id = inserir(conexao, tabela, valores)
+    if tabela.nome in {"palestrante", "participante"}:
+        cadastrar_papel(conexao, tabela)
+        return
+    campos = (campo for campo in tabela.campos if not tabela.id_automatico or campo.nome not in tabela.chave)
+    novo_id = inserir(conexao, tabela, ler_dados(campos))
     if novo_id is None:
         print("Cadastro realizado.")
     else:

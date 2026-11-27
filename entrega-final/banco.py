@@ -30,11 +30,20 @@ class ConexaoMySQL:
             self._conexao.close()
 
     @contextmanager
-    def cursor(self):
+    def cursor(self, *, transacao=False):
         self._abrir()
         try:
             with self._conexao.cursor() as cursor:
-                yield cursor
+                if transacao:
+                    self._conexao.begin()
+                try:
+                    yield cursor
+                    if transacao:
+                        self._conexao.commit()
+                except BaseException:
+                    if transacao and self._conexao.open:
+                        self._conexao.rollback()
+                    raise
         except self._conexao.Error as erro:
             raise ErroOperacao(str(erro)) from erro
 
@@ -105,13 +114,16 @@ class Tabela:
     id_automatico: bool = False
 
 
+PESSOA = Tabela("pessoa", "Pessoas", ("id_pessoa",), (
+    Campo("id_pessoa", "inteiro"),
+    Campo("nome", limite=100),
+    Campo("email", limite=100),
+    Campo("telefone", opcional=True, limite=15),
+), id_automatico=True)
+
+
 TABELAS = (
-    Tabela("pessoa", "Pessoas", ("id_pessoa",), (
-        Campo("id_pessoa", "inteiro"),
-        Campo("nome", limite=100),
-        Campo("email", limite=100),
-        Campo("telefone", opcional=True, limite=15),
-    ), id_automatico=True),
+    PESSOA,
     Tabela("palestrante", "Palestrantes", ("id_pessoa",), (
         Campo("id_pessoa", "inteiro", referencia="pessoa"),
         Campo("minicurriculo", opcional=True, limite=255),
@@ -208,13 +220,29 @@ def buscar(conexao, tabela, filtro=None):
     return consultar(conexao, f"SELECT {colunas} FROM {tabela.nome}{where} ORDER BY {ordem}", parametros)
 
 
-def inserir(conexao, tabela, valores):
+def buscar_id_pessoa_por_email(conexao, email):
+    _, registros = consultar(conexao, "SELECT id_pessoa FROM pessoa WHERE email = %s", (email,))
+    return registros[0][0] if registros else None
+
+
+def _inserir(cursor, tabela, valores):
     colunas = ", ".join(valores)
     marcadores = ", ".join("%s" for _ in valores)
     sql = f"INSERT INTO {tabela.nome} ({colunas}) VALUES ({marcadores})"
+    cursor.execute(sql, tuple(valores.values()))
+    return cursor.lastrowid if tabela.id_automatico else None
+
+
+def inserir(conexao, tabela, valores):
     with conexao.cursor() as cursor:
-        cursor.execute(sql, tuple(valores.values()))
-        return cursor.lastrowid if tabela.id_automatico else None
+        return _inserir(cursor, tabela, valores)
+
+
+def inserir_pessoa_com_papel(conexao, tabela, dados_pessoa, dados_papel):
+    with conexao.cursor(transacao=True) as cursor:
+        id_pessoa = _inserir(cursor, PESSOA, dados_pessoa)
+        _inserir(cursor, tabela, {"id_pessoa": id_pessoa, **dados_papel})
+    return id_pessoa
 
 
 def atualizar(conexao, tabela, campo, valor, filtro):

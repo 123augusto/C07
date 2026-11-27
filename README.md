@@ -34,6 +34,15 @@ Use MySQL 8.0 e Python 3.10 ou superior. A configuração foi testada com MySQL 
 
 3. Digite a senha do usuário `festival_app` quando for solicitada. O menu aparece após a autenticação. Por padrão, a aplicação usa MySQL em `127.0.0.1:3306` e o banco `festival_inovacao_final`. As variáveis de ambiente `C07_DB_HOST`, `C07_DB_PORT`, `C07_DB_NAME` e `C07_DB_USER` permitem ajustar a conexão. Defina `C07_DB_PASSWORD` no ambiente de execução para usar a senha sem digitá-la a cada sessão.
 
+### Como cadastrar palestrantes e participantes
+
+No menu principal, escolha **2 → 1** para cadastrar um palestrante ou **3 → 1** para cadastrar um participante. Em seguida, escolha uma destas opções.
+
+1. **Cadastrar nova pessoa.** Preencha nome, e-mail e, se quiser, telefone. Para palestrantes, informe o minicurrículo e a área de especialidade, ambos opcionais. Para participantes, informe o tipo de ingresso. O MySQL gera o ID, e o programa usa esse mesmo ID para criar o vínculo.
+2. **Vincular pessoa pelo e-mail.** Digite o e-mail de uma pessoa já cadastrada e preencha os dados do papel escolhido. O programa localiza o ID pelo e-mail e avisa se a pessoa já está cadastrada nesse papel.
+
+Quem já tem o banco do festival configurado pode executar o `main.py` atualizado com os dados existentes.
+
 ### Roteiro de demonstração
 
 - **7 → 2** lista as cinco credenciais da carga inicial.
