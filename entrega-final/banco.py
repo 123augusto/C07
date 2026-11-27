@@ -256,15 +256,45 @@ def _inserir(cursor, tabela, valores):
 
 
 def inserir(conexao, tabela, valores):
+    if tabela.nome == PESSOA.nome and "id_pessoa" not in valores:
+        return _inserir_pessoa(conexao, valores)
     with conexao.cursor() as cursor:
         return _inserir(cursor, tabela, valores)
 
 
+def _primeiro_id_pessoa_livre(cursor):
+    cursor.execute("SELECT id_pessoa FROM pessoa WHERE id_pessoa > 0 ORDER BY id_pessoa FOR UPDATE")
+    id_livre = 1
+    for (id_existente,) in cursor.fetchall():
+        if id_existente > id_livre:
+            break
+        id_livre += 1
+    return id_livre
+
+
+def _inserir_pessoa(conexao, dados_pessoa, tabela_papel=None, dados_papel=None):
+    for tentativa in range(3):
+        try:
+            with conexao.cursor(transacao=True) as cursor:
+                id_pessoa = _primeiro_id_pessoa_livre(cursor)
+                _inserir(cursor, PESSOA, {**dados_pessoa, "id_pessoa": id_pessoa})
+                if tabela_papel is not None:
+                    _inserir(cursor, tabela_papel, {**dados_papel, "id_pessoa": id_pessoa})
+            return id_pessoa
+        except ErroOperacao as erro:
+            from pymysql.constants.ER import DUP_ENTRY, LOCK_DEADLOCK
+
+            codigo = erro.__cause__.args[0]
+            if tentativa == 2:
+                raise
+            if codigo == LOCK_DEADLOCK:
+                continue
+            if codigo != DUP_ENTRY or buscar_id_pessoa_por_email(conexao, dados_pessoa["email"]) is not None:
+                raise
+
+
 def inserir_pessoa_com_papel(conexao, tabela, dados_pessoa, dados_papel):
-    with conexao.cursor(transacao=True) as cursor:
-        id_pessoa = _inserir(cursor, PESSOA, dados_pessoa)
-        _inserir(cursor, tabela, {"id_pessoa": id_pessoa, **dados_papel})
-    return id_pessoa
+    return _inserir_pessoa(conexao, dados_pessoa, tabela, dados_papel)
 
 
 def _conferir_previa(cursor, tabela, where, parametros, previa):

@@ -38,10 +38,16 @@ Use MySQL 8.0 e Python 3.10 ou superior. A configuração foi testada com MySQL 
 
 No menu principal, escolha **2 → 1** para cadastrar um palestrante ou **3 → 1** para cadastrar um participante. Em seguida, escolha uma destas opções.
 
-1. **Cadastrar nova pessoa.** Preencha nome, e-mail e, se quiser, telefone. Para palestrantes, informe o minicurrículo e a área de especialidade, ambos opcionais. Para participantes, informe o tipo de ingresso. O MySQL gera o ID, e o programa usa esse mesmo ID para criar o vínculo.
+1. **Cadastrar nova pessoa.** Preencha nome, e-mail e, se quiser, telefone. Para palestrantes, informe o minicurrículo e a área de especialidade, ambos opcionais. Para participantes, informe o tipo de ingresso. O programa escolhe o menor ID livre e usa esse mesmo ID para criar o vínculo.
 2. **Vincular pessoa pelo e-mail.** Digite o e-mail de uma pessoa já cadastrada e preencha os dados do papel escolhido. O programa localiza o ID pelo e-mail e avisa se a pessoa já está cadastrada nesse papel.
 
 Quem já tem o banco do festival configurado pode executar o `main.py` atualizado com os dados existentes.
+
+### Reaproveitamento de IDs de pessoas
+
+Ao cadastrar uma pessoa, o programa lê os IDs da tabela `pessoa` em ordem crescente e usa o menor ID positivo disponível. Se existem os IDs `1`, `2` e `4`, a pessoa nova recebe o ID `3`. Se o último registro foi excluído, seu ID também pode ser reaproveitado quando for o menor livre.
+
+A regra vale para cadastros em **Pessoas** e para a opção **Cadastrar nova pessoa** em **Palestrantes** e **Participantes**. Ao vincular uma pessoa já cadastrada pelo e-mail, o programa usa o ID que ela já tem.
 
 ### Telefones brasileiros aceitos
 
