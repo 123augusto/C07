@@ -15,16 +15,28 @@ A pasta [`entrega-final/`](entrega-final/) reúne os arquivos da versão corrigi
 | --- | --- |
 | [`festival_final.sql`](entrega-final/festival_final.sql) | Cria o banco `festival_inovacao_final`, as sete tabelas, os dados de demonstração e os objetos SQL. |
 | [`usuario_aplicacao.sql`](entrega-final/usuario_aplicacao.sql) | Cria o usuário local `festival_app` e concede permissões de leitura e escrita no banco do festival. |
-| [`main.py`](entrega-final/main.py) | Abre o menu de terminal, valida as entradas e mostra os resultados. |
+| [`main.py`](entrega-final/main.py) | Ponto de entrada para iniciar o programa. |
+| [`festival/`](entrega-final/festival/) | Pacote com a interface de terminal e a navegação dos menus. |
 | [`banco.py`](entrega-final/banco.py) | Abre a conexão com o MySQL e executa as operações nas tabelas e as consultas com JOIN. |
 | [`requirements.txt`](entrega-final/requirements.txt) | Lista a dependência PyMySQL com suporte à autenticação do MySQL. |
+
+### Estrutura do pacote `festival`
+
+O `main.py` configura a saída do terminal, cria a aplicação e inicia a execução. O pacote `festival` fica ao lado de `main.py` e `banco.py` dentro de `entrega-final/`.
+
+| Módulo | Responsabilidade |
+| --- | --- |
+| [`festival/aplicacao.py`](entrega-final/festival/aplicacao.py) | `AplicacaoFestival` abre a sessão do MySQL e controla o menu principal e as consultas com JOIN. |
+| [`festival/menu_tabela.py`](entrega-final/festival/menu_tabela.py) | `MenuTabela` usa a mesma lógica de cadastro, consulta, atualização e exclusão para as sete tabelas. |
+| [`festival/console.py`](entrega-final/festival/console.py) | `Console` lê e valida as entradas e formata os resultados exibidos. |
+| [`festival/__init__.py`](entrega-final/festival/__init__.py) | Identifica o diretório `festival` como pacote Python. |
 
 ### Como executar
 
 Use MySQL 8.0 e Python 3.10 ou superior. A configuração foi testada com MySQL 8.0.46.
 
 1. Em uma instalação nova, abra o MySQL Workbench com uma conta administradora. Execute `festival_final.sql` e, em seguida, `usuario_aplicacao.sql`. Os scripts de criação são executados uma vez. Guarde o valor da coluna `generated password` retornado pelo comando que cria `festival_app`.
-2. No terminal, a partir da raiz do repositório, execute os comandos abaixo. No PyCharm, use o mesmo interpretador para instalar as dependências e executar `main.py`.
+2. No terminal, a partir da raiz do repositório, execute os comandos abaixo. No PyCharm, abra a pasta `entrega-final`, selecione o interpretador usado para instalar as dependências e execute `main.py`.
 
    ```bash
    cd entrega-final
